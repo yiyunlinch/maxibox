@@ -34,10 +34,10 @@ MIC = os.environ.get("MIC_DEVICE", "default")
 SPEAKER = os.environ.get("SPEAKER_DEVICE", "default")
 MAX_SECONDS = int(os.environ.get("MAX_SECONDS", "30"))  # längste Frage in Sekunden
 SETTINGS = {
-    "language": os.environ.get("MAXIBOX_LANGUAGE", "zh"),
+    "language": os.environ.get("MAXIBOX_LANGUAGE", "auto"),  # auto: Sprache des Kindes
     "age": "5-10",  # V2: 5+ only; younger-age logic stays in main.py
     "style": os.environ.get("MAXIBOX_STYLE", "direkt"),
-    "voice": os.environ.get("MAXIBOX_VOICE", "boy"),
+    "voice": os.environ.get("MAXIBOX_VOICE", "girl"),
 }
 
 

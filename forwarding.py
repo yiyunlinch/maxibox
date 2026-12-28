@@ -78,7 +78,7 @@ def parse_answer(answer: str, language: str) -> tuple:
     spoken = MARKER.sub("", answer).strip()
     # In bekannten Sprachen immer derselbe feste Satz, ohne Zusätze des Modells
     sentences = TRUSTED_SENTENCES if category in TRUSTED_CATEGORIES else SENTENCES
-    return sentences.get(language) or spoken or sentences["de"], category
+    return sentences.get(language) or spoken or sentences["en"], category
 
 
 def _connect() -> sqlite3.Connection:

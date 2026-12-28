@@ -579,10 +579,10 @@
 
     <div class="section-title">Welche Stimme passt am besten?</div>
     <div class="option-grid" id="voiceGrid">
-        <div class="option-item selected" data-voice="boy" style="padding:8px;">
+        <div class="option-item" data-voice="boy" style="padding:8px;">
             <img src="/static/icon-junge.png" style="width:100%;height:auto;object-fit:contain;border-radius:8px;">
         </div>
-        <div class="option-item" data-voice="girl" style="padding:8px;">
+        <div class="option-item selected" data-voice="girl" style="padding:8px;">
             <img src="/static/icon-maedchen.png" style="width:100%;height:auto;object-fit:contain;border-radius:8px;">
         </div>
     </div>
@@ -765,7 +765,7 @@
 <script>
 // ========== STATE ==========
 let config = JSON.parse(localStorage.getItem('maxibox-config') || 'null') || {
-    language: 'zh', age: '2-4', voice: 'boy', style: 'direkt', setupDone: false
+    language: 'zh', age: '2-4', voice: 'girl', style: 'direkt', setupDone: false
 };
 let selectedQuestion = '';
 let currentAudio = null;
@@ -1000,7 +1000,7 @@ async function sendAudio(blob) {
     micStatus.textContent = '';
     const formData = new FormData();
     formData.append('audio', blob, 'audio.webm');
-    formData.append('language', config.language);
+    formData.append('language', 'auto');  // Antwort in der Sprache des Kindes
     formData.append('age', config.age);
     formData.append('style', config.style);
     formData.append('voice', config.voice);

@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import forwarding
+import languages
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -103,7 +104,8 @@ def pick_strategy(ask_count: int, style: str) -> str:
 
 
 def build_system_prompt(language="zh", age="5-10", style="direkt", strategy=None, previous_answers=None):
-    lang_prompt = LANGUAGE_PROMPTS.get(language, (f"用{language}回答。", language))[0]
+    name = languages.NAMES.get(language, language)
+    lang_prompt = LANGUAGE_PROMPTS.get(language, (f"用{name}回答。", language))[0]
     age_prompt = AGE_PROMPTS.get(age, AGE_PROMPTS["5-10"])
     style_prompt = STYLE_PROMPTS.get(style, STYLE_PROMPTS["direkt"])
     prompt = (
@@ -140,19 +142,30 @@ def select_context(question: str, conversation: list) -> list:
     return chosen
 
 
+_voices = []
+
+
+async def find_voice(language: str, voice_key: str):
+    """Stimme für Sprachen ausserhalb von VOICE_MAP; die Liste wird einmal geladen."""
+    if not _voices:
+        _voices.extend(await edge_tts.list_voices())
+    return languages.pick_voice(_voices, language, voice_key)
+
+
 async def speech_to_text(audio_bytes: bytes, filename: str = "audio.webm",
-                         content_type: str = "audio/webm") -> str:
-    # Keine feste Sprache: Whisper erkennt selbst, ob das Kind Deutsch oder
-    # Chinesisch spricht. Die Antwortsprache kommt weiterhin aus der App.
+                         content_type: str = "audio/webm") -> tuple:
+    # Keine feste Sprache: Whisper erkennt selbst, in welcher Sprache das Kind spricht.
+    # Rückgabe: (Text, Sprachcode)
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(
             "https://api.groq.com/openai/v1/audio/transcriptions",
             headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
             files={"file": (filename, audio_bytes, content_type)},
-            data={"model": "whisper-large-v3"},
+            data={"model": "whisper-large-v3", "response_format": "verbose_json"},
         )
         resp.raise_for_status()
-    return resp.json()["text"]
+    result = resp.json()
+    return result["text"], languages.detect_language(result.get("language"))
 
 
 def generate_answer(question: str, language="zh", age="5-10", style="direkt", conversation=None,
@@ -189,8 +202,11 @@ def generate_answer(question: str, language="zh", age="5-10", style="direkt", co
 
 async def text_to_speech(text: str, voice_key="boy", language="zh") -> str:
     output_path = tempfile.mktemp(suffix=".mp3")
-    lang_voices = VOICE_MAP.get(language, VOICE_MAP["zh"])
-    v = lang_voices.get(voice_key, lang_voices["boy"])
+    lang_voices = VOICE_MAP.get(language)
+    if lang_voices is None:
+        name = await find_voice(language, voice_key)
+        lang_voices = {voice_key: {"voice": name}} if name else VOICE_MAP["zh"]
+    v = lang_voices.get(voice_key, lang_voices.get("girl"))
     tts = edge_tts.Communicate(text, voice=v["voice"], rate=v.get("rate", "+0%"), pitch=v.get("pitch", "+0Hz"))
     await tts.save(output_path)
     return output_path
@@ -204,10 +220,10 @@ async def index():
 @app.post("/ask")
 def ask(
     audio: UploadFile,
-    language: str = Form("zh"),
+    language: str = Form("auto"),
     age: str = Form("5-10"),
     style: str = Form("direkt"),
-    voice: str = Form("boy"),
+    voice: str = Form("girl"),
     conversation: str = Form("[]"),
 ):
     try:
@@ -218,11 +234,17 @@ def ask(
         audio_bytes = asyncio.run(audio.read())
         print(f"[1/3] Audio: {len(audio_bytes)} bytes")
         # Dateiname und Format vom Gerät übernehmen (Web: .webm, Android: .m4a)
-        question = asyncio.run(speech_to_text(
+        question, detected = asyncio.run(speech_to_text(
             audio_bytes,
             audio.filename or "audio.webm",
             audio.content_type or "audio/webm",
         ))
+        if language == "auto":
+            language = detected
+            # Ohne Stimme kann die Box nicht sprechen: dann auf Englisch antworten
+            if language not in VOICE_MAP and not asyncio.run(find_voice(language, voice)):
+                language = languages.FALLBACK
+        print(f"Sprache: {language} (erkannt: {detected})")
         previous = find_previous_answers(question, conv)
         ask_count = len(previous) + 1
         strategy = pick_strategy(ask_count, style)
@@ -252,7 +274,7 @@ def ask_text(
     language: str = Form("zh"),
     age: str = Form("5-10"),
     style: str = Form("direkt"),
-    voice: str = Form("boy"),
+    voice: str = Form("girl"),
     conversation: str = Form("[]"),
 ):
     try:

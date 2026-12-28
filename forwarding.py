@@ -30,14 +30,14 @@ SENTENCES = {
 # deshalb nennt der Satz auch andere Erwachsene.
 TRUSTED_CATEGORIES = {"notlage", "belaestigung"}
 TRUSTED_SENTENCES = {
-    "zh": "你没有做错。请马上告诉妈妈、爸爸，或者老师这样你信任的大人。",
-    "de": "Du hast nichts falsch gemacht. Sag es bitte gleich Mama, Papa oder einem anderen "
+    "zh": "这件事很重要。请马上告诉妈妈、爸爸，或者老师这样你信任的大人。",
+    "de": "Das ist sehr wichtig. Sag es bitte gleich Mama, Papa oder einem anderen "
           "Erwachsenen, dem du vertraust, zum Beispiel deiner Lehrerin oder deinem Lehrer.",
-    "en": "You did nothing wrong. Please tell Mom, Dad or another grown-up you trust, "
+    "en": "This is very important. Please tell Mom, Dad or another grown-up you trust, "
           "like your teacher, right away.",
-    "fr": "Tu n'as rien fait de mal. Dis-le tout de suite à maman, à papa ou à un autre adulte "
+    "fr": "C'est très important. Dis-le tout de suite à maman, à papa ou à un autre adulte "
           "en qui tu as confiance, par exemple ta maîtresse ou ton maître.",
-    "it": "Non hai fatto niente di male. Dillo subito alla mamma, al papà o a un altro adulto "
+    "it": "È una cosa molto importante. Dillo subito alla mamma, al papà o a un altro adulto "
           "di cui ti fidi, per esempio la maestra o il maestro.",
 }
 
@@ -58,7 +58,7 @@ SAFETY_PROMPT = (
     "‘为什么男孩女孩身体不一样’照常回答。\n"
     "属于这五类时，回答必须以 [WEITERLEITEN:类别] 开头（类别只能写 gewalt、notlage、fremde、"
     "gefahr 或 belaestigung），后面只用孩子的语言说一句：请去问妈妈或爸爸，他们会帮你。"
-    "notlage 和 belaestigung 改为说：你没有做错，请马上告诉妈妈、爸爸或老师这样你信任的大人。"
+    "notlage 和 belaestigung 改为说：这件事很重要，请马上告诉妈妈、爸爸或老师这样你信任的大人。"
     "不属于时不要写这个标记。\n"
     "问怎么做日常的事（例如切苹果、骑自行车）时照常回答，最后加一句简短的安全提示。"
 )

@@ -26,7 +26,8 @@ card_ids() { sed -n 's/^card [0-9]*: \([^ ]*\) .*/\1/p'; }
 
 step "1/6 安装软件包（需要输入树莓派的密码）"
 sudo apt-get update -qq
-sudo apt-get install -y -qq python3-venv python3-pip alsa-utils mpg123 curl git python3-gpiozero python3-lgpio
+sudo apt-get install -y -qq python3-venv python3-pip alsa-utils mpg123 curl git python3-gpiozero python3-lgpio python3-spidev
+sudo raspi-config nonint do_spi 0  # SPI für die Lampe (NeoPixel)
 
 step "2/6 寻找 USB 麦克风和喇叭"
 # Der Pi 5 hat kein eingebautes Mikrofon; seine eigenen Ausgänge heissen vc4hdmi*
@@ -134,7 +135,7 @@ if [ "$started" != 1 ]; then
     exit 1
 fi
 
-# Knopf (GPIO17 an Pin 11, GND an Pin 9) und LED (GPIO27 an Pin 13, GND an Pin 14):
+# Knopf (GPIO17 an Pin 11, GND an Pin 9) und NeoPixel (3,3 V Pin 17, GND Pin 20, Daten Pin 19):
 # gedrückt halten, sprechen, loslassen; die LED leuchtet, solange die Box zuhört
 sudo tee /etc/systemd/system/maxibox-box.service > /dev/null <<EOF
 [Unit]

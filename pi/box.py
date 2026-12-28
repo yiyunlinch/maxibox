@@ -1,9 +1,9 @@
 """Die MaxiBox selbst: Knopf gedrückt halten, Frage stellen, loslassen.
 
 Der Knopf hängt an GPIO17 (Pin 11) und GND (z. B. Pin 39) und nutzt den internen
-Pull-up-Widerstand. Die LED an GPIO27 (Pin 13, GND an Pin 14) leuchtet, solange
-der Knopf gedrückt ist und die Box zuhört. Pausen beim Sprechen beenden die Frage
-nicht: Sie endet erst beim Loslassen oder nach MAX_SECONDS. Läuft als Dienst
+Pull-up-Widerstand. Die Lampe (NeoPixel, siehe lamp.py) leuchtet vom Drücken
+des Knopfs, bis die Antwort fertig abgespielt ist. Pausen beim Sprechen beenden die
+Frage nicht: Sie endet erst beim Loslassen oder nach MAX_SECONDS. Läuft als Dienst
 maxibox-box (pi/setup.sh). Auf dem Pi 5 funktioniert RPi.GPIO nicht mehr, deshalb gpiozero.
 """
 import math
@@ -17,12 +17,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import wave
 
-from gpiozero import LED, Button
+from gpiozero import Button
 
+from lamp import Lamp
 from talk import MAX_SECONDS, SPEAKER, answer, start_recording, stop_recording
 
 BUTTON_GPIO = int(os.environ.get("BUTTON_GPIO", "17"))
-LED_GPIO = int(os.environ.get("LED_GPIO", "27"))
 HISTORY_HOURS = 12
 HISTORY_FILE = Path.home() / ".maxibox" / "conversation_history.json"
 MIN_SECONDS = 0.5  # kürzeres Drücken gilt als versehentlich
@@ -103,12 +103,12 @@ def merge_result(old: list, result) -> list:
 
 def main() -> None:
     button = Button(BUTTON_GPIO, pull_up=True, bounce_time=0.05)
-    led = LED(LED_GPIO)
+    led = Lamp()
     beep = os.path.join(tempfile.gettempdir(), "maxibox_beep.wav")
     wav = os.path.join(tempfile.gettempdir(), "maxibox_frage.wav")
     make_beep(beep)
     conversation = load_history()
-    print(f"MaxiBox 准备好了：按钮 GPIO{BUTTON_GPIO}，灯 GPIO{LED_GPIO}", flush=True)
+    print(f"MaxiBox 准备好了：按钮 GPIO{BUTTON_GPIO}，灯 GPIO10", flush=True)
     while True:
         button.wait_for_press()
         conversation = prune_history(conversation)
@@ -119,13 +119,12 @@ def main() -> None:
         proc = start_recording(wav)
         button.wait_for_release(timeout=MAX_SECONDS)
         stop_recording(proc)
-        led.off()
         button.wait_for_release()
-        if time.monotonic() - started < MIN_SECONDS:
-            continue
-        result = answer(wav, [dict(t) for t in conversation])
-        conversation = prune_history(merge_result(conversation, result))
-        save_history(conversation)
+        if time.monotonic() - started >= MIN_SECONDS:
+            result = answer(wav, [dict(t) for t in conversation])
+            conversation = prune_history(merge_result(conversation, result))
+            save_history(conversation)
+        led.off()  # erst aus, wenn die Antwort fertig abgespielt ist
 
 
 if __name__ == "__main__":

@@ -491,6 +491,9 @@
         .history-item .q { font-size: 13px; font-weight: 400; margin-bottom: 4px; }
         .history-item .a { font-size: 12px; font-weight: 300; color: #9E9E9E; line-height: 1.4; letter-spacing: 0.3px; }
         .history-item .time { font-size: 11px; font-weight: 300; color: #9E9E9E; flex-shrink: 0; margin-left: 12px; }
+        .history-item.forwarded { border: 2px solid #E53935; background: #FFEBEE; }
+        .history-item.forwarded .a { color: #C62828; }
+        .delete-btn { border: none; background: none; color: #C62828; font-size: 12px; cursor: pointer; margin-left: 12px; }
         .empty-state { text-align: center; padding: 40px 0; color: var(--gray); font-size: 14px; }
 
         /* Hint box */
@@ -723,11 +726,12 @@
 
 <!-- ==================== PAGE 7: VERLAUF ==================== -->
 <section id="page-verlauf" class="page">
+    <div id="forwardedList"></div>
     <div id="historyList">
         <div class="empty-state">Noch keine Gespräche vorhanden.</div>
     </div>
 
-    <div class="hint" style="margin-top:24px;">Verlauf wird nach 7 Tagen automatisch gelöscht.</div>
+    <div class="hint" style="margin-top:24px;">Verlauf wird nach 7 Tagen automatisch gelöscht. Rot markierte Fragen bleiben, bis du sie löschst.</div>
 </section>
 
 <!-- ==================== TAB BAR ==================== -->
@@ -1006,8 +1010,11 @@ async function sendAudio(blob) {
         const resp = await fetch('/ask', { method: 'POST', body: formData });
         if (!resp.ok) throw new Error('Server error');
         const data = await resp.json();
-        conversation.push({ question: data.question, answer: data.answer });
-        saveHistory(data);
+        // Weitergeleitete Fragen speichert der Server; sie gehen nicht in den Kontext
+        if (!data.weiterleitung) {
+            conversation.push({ question: data.question, answer: data.answer });
+            saveHistory(data);
+        }
         const audioResp = await fetch(data.audio);
         const audioBlob = await audioResp.blob();
         const audioUrl = URL.createObjectURL(audioBlob);
@@ -1053,7 +1060,44 @@ function saveHistory(data) {
     localStorage.setItem('maxibox-history', JSON.stringify(items.slice(0, 100)));
 }
 
+// Fragetext kommt aus der Spracherkennung: nur als Text einsetzen, nie als HTML
+async function loadForwarded() {
+    const list = document.getElementById('forwardedList');
+    let items;
+    try {
+        const resp = await fetch('/weiterleitungen', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('Server error');
+        items = await resp.json();
+    } catch (err) {
+        list.textContent = 'Weitergeleitete Fragen konnten nicht geladen werden.';
+        return;
+    }
+    list.replaceChildren(...items.map(item => {
+        const row = document.createElement('div');
+        row.className = 'history-item forwarded';
+        const text = document.createElement('div');
+        const question = document.createElement('div');
+        question.className = 'q';
+        question.textContent = item.question;
+        const info = document.createElement('div');
+        info.className = 'a';
+        info.textContent = `${item.label} · ${new Date(item.time).toLocaleString('de-CH')}`;
+        text.append(question, info);
+        const button = document.createElement('button');
+        button.className = 'delete-btn';
+        button.textContent = 'Löschen';
+        button.onclick = async () => {
+            if (!confirm('Diesen Eintrag wirklich löschen?')) return;
+            await fetch(`/weiterleitungen/${item.id}`, { method: 'DELETE' });
+            loadForwarded();
+        };
+        row.append(text, button);
+        return row;
+    }));
+}
+
 function loadHistory() {
+    loadForwarded();
     renderHistory(JSON.parse(localStorage.getItem('maxibox-history') || '[]'));
 }
 
@@ -1099,6 +1143,7 @@ function filterHistory() {
 // ========== INIT ==========
 const lastPage = localStorage.getItem('maxibox-page') || (config.setupDone ? 'page-test' : 'page-setup');
 goToPage(lastPage);
+if (lastPage === 'page-verlauf') loadHistory();
 document.querySelectorAll('.tab').forEach(t => {
     t.classList.toggle('active', t.dataset.tab === lastPage);
 });

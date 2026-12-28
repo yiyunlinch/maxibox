@@ -12,6 +12,8 @@ from fastapi import FastAPI, UploadFile, Form
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+import forwarding
+
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -118,7 +120,7 @@ def build_system_prompt(language="zh", age="5-10", style="direkt", strategy=None
         prompt += REPEAT_PROMPTS["vertiefen"]
         if previous_answers:
             prompt += "之前的回答是：" + "；".join(previous_answers[-2:]) + "。请避免重复这些内容。"
-    return prompt
+    return prompt + forwarding.SAFETY_PROMPT
 
 
 def select_context(question: str, conversation: list) -> list:
@@ -226,13 +228,17 @@ def ask(
         strategy = pick_strategy(ask_count, style)
         print(f"[2/3] Frage: {question} ({ask_count}. Mal, Strategie: {strategy})")
         answer = generate_answer(question, language, age, style, conv, strategy, previous)
-        print(f"[3/3] Antwort: {answer}")
+        answer, category = forwarding.parse_answer(answer, language)
+        if category:
+            forwarding.save(question, category)
+        print(f"[3/3] Antwort: {answer}" + (f" (weitergeleitet: {category})" if category else ""))
         audio_path = asyncio.run(text_to_speech(answer, voice, language))
         return JSONResponse({
             "question": question,
             "answer": answer,
             "ask_count": ask_count,
             "strategy": strategy,
+            "weiterleitung": category,
             "audio": f"/audio/{Path(audio_path).name}",
         })
     except Exception as e:
@@ -259,17 +265,32 @@ def ask_text(
         strategy = pick_strategy(ask_count, style)
         print(f"[1/2] Frage: {question} ({ask_count}. Mal, Strategie: {strategy})")
         answer = generate_answer(question, language, age, style, conv, strategy, previous)
-        print(f"[2/2] Antwort: {answer}")
+        answer, category = forwarding.parse_answer(answer, language)
+        if category:
+            forwarding.save(question, category)
+        print(f"[2/2] Antwort: {answer}" + (f" (weitergeleitet: {category})" if category else ""))
         audio_path = asyncio.run(text_to_speech(answer, voice, language))
         return JSONResponse({
             "answer": answer,
             "ask_count": ask_count,
             "strategy": strategy,
+            "weiterleitung": category,
             "audio": f"/audio/{Path(audio_path).name}",
         })
     except Exception as e:
         print(f"[ERROR] {type(e).__name__}: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)
+
+
+@app.get("/weiterleitungen")
+def list_forwarded():
+    return forwarding.entries()
+
+
+@app.delete("/weiterleitungen/{entry_id}")
+def delete_forwarded(entry_id: int):
+    forwarding.delete(entry_id)
+    return {"ok": True}
 
 
 @app.get("/audio/{filename}")

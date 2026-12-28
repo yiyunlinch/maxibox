@@ -95,6 +95,8 @@ def answer(wav: str, conversation: list) -> list:
     print(f"问：{result.get('question')}", flush=True)
     print(f"答：{result.get('answer')}", flush=True)
     play(result["audio"])
+    if result.get("weiterleitung"):
+        return conversation  # weitergeleitete Fragen gehören nicht in den Gesprächskontext
     return conversation + [{"question": result["question"], "answer": result["answer"]}]
 
 
